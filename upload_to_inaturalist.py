@@ -12,6 +12,8 @@
 #
 # D. Q. McDonald  June 2026
 
+from __future__ import annotations
+
 import argparse
 import json
 import os
@@ -23,12 +25,13 @@ from datetime import datetime
 
 import requests
 
+from paths import DATA_DIR, resolve
 from query_detections import resolve_species, _expand_clip_window
 
 INATURALIST_API = "https://api.inaturalist.org/v1"
 DEFAULT_LAT = -43.62674558206582
 DEFAULT_LON = 172.72602916819974
-LOCATIONS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "locations.json")
+LOCATIONS_FILE = str(DATA_DIR / "locations.json")
 
 
 def load_location(db_name: str, lat_arg: float, lon_arg: float) -> tuple[float, float, str]:
@@ -176,7 +179,8 @@ def main():
         prog="upload_to_inaturalist",
         description="Upload BirdNET detections to iNaturalist (one observation per date per species)",
     )
-    parser.add_argument("db_name", help="SQLite detection database")
+    parser.add_argument("db_name",
+        help=f"SQLite detection database (bare names are looked up under {DATA_DIR})")
     parser.add_argument("-s", "--species", required=True,
                         help="Common name of species to upload")
     parser.add_argument("-d", "--date", default=None, metavar="DATE",
@@ -201,6 +205,7 @@ def main():
         sys.exit("Error: provide --token or set INATURALIST_TOKEN env var.\n"
                  "Get your token from: https://www.inaturalist.org/users/api_token")
 
+    args.db_name = resolve(args.db_name, DATA_DIR)
     if not os.path.exists(args.db_name):
         sys.exit(f"Error: database not found: {args.db_name}")
 
@@ -210,7 +215,8 @@ def main():
 
     lat, lon, place_name = load_location(args.db_name, args.lat, args.lon)
 
-    recordings_dir = args.recordings_dir or os.path.splitext(args.db_name)[0]
+    recordings_dir = resolve(args.recordings_dir, DATA_DIR) if args.recordings_dir \
+        else os.path.splitext(args.db_name)[0]
     if args.attach_audio and not os.path.isdir(recordings_dir):
         sys.exit(f"Error: recordings directory not found: {recordings_dir}\n"
                  f"Use --recordings-dir to specify the WAV file location.")

@@ -17,6 +17,8 @@ import wave
 from collections import defaultdict
 from datetime import datetime, timedelta
 
+from paths import DATA_DIR, resolve
+
 def _parse_date(date_str: str) -> str:
     """Accept DD/MM/YYYY or YYYY-MM-DD and return YYYY-MM-DD for SQLite."""
     if not date_str:
@@ -701,7 +703,7 @@ def main():
     parser = argparse.ArgumentParser(prog='query_detections',
                     description='List observations in bird monitoring database')
     parser.add_argument('db_name',
-        help="Database name")
+        help=f"Database name (bare names are looked up under {DATA_DIR})")
     parser.add_argument('-a', '--all', action='store_true', 
         help="list all detections in the database")
     parser.add_argument('-c', '--confidence', dest="confidence",
@@ -746,6 +748,7 @@ def main():
     if args.play and not args.species:
         sys.exit("Error: --play requires -s to specify a species")
 
+    args.db_name = resolve(args.db_name, DATA_DIR)
     if not os.path.exists(args.db_name):
         sys.exit(f"Error: database not found: {args.db_name}")
 
@@ -782,7 +785,8 @@ def main():
         rarity(conn, args.confidence, species, args.event, date_from, date_to)
 
     if args.play:
-        recordings_dir = args.recordings_dir or os.path.splitext(args.db_name)[0]
+        recordings_dir = resolve(args.recordings_dir, DATA_DIR) if args.recordings_dir \
+            else os.path.splitext(args.db_name)[0]
         if not os.path.isdir(recordings_dir):
             sys.exit(f"Error: recordings directory not found: {recordings_dir}")
 
@@ -818,7 +822,8 @@ def main():
             print("\nStopped.")
 
     if args.extract:
-        recordings_dir = args.recordings_dir or os.path.splitext(args.db_name)[0]
+        recordings_dir = resolve(args.recordings_dir, DATA_DIR) if args.recordings_dir \
+            else os.path.splitext(args.db_name)[0]
         if not os.path.isdir(recordings_dir):
             sys.exit(f"Error: recordings directory not found: {recordings_dir}")
         extract_detections(conn, recordings_dir, args.confidence, species,

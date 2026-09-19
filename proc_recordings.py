@@ -19,6 +19,8 @@ from birdnetlib import Recording
 from birdnetlib.analyzer import Analyzer
 from tqdm import tqdm
 
+from paths import DATA_DIR, resolve
+
 # Recording location: Christchurch, New Zealand
 LONGITUDE = 172.72602916819974
 LATITUDE = -43.62674558206582
@@ -29,11 +31,12 @@ analyzer = Analyzer()
 
 def create_db(recordings_dir):
     """Create or open the SQLite database for the given recordings directory."""
-    # DB is named after the directory and created in the current working directory.
+    # DB is named after the directory and created under DATA_DIR.
     # Existence must be checked before sqlite3.connect(), which creates the file.
-    base_name = os.path.basename(recordings_dir)
+    base_name = os.path.basename(os.path.normpath(recordings_dir))
 
-    db_name = base_name + ".db"
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    db_name = str(DATA_DIR / (base_name + ".db"))
     db_exists = os.path.exists(db_name)
 
     conn = sqlite3.connect(db_name)
@@ -196,7 +199,9 @@ def main():
             'detections in a SQLite database'
         ),
     )
-    parser.add_argument('directory', help='Directory of WAV recordings to process')
+    parser.add_argument('directory',
+                        help='Directory of WAV recordings to process (bare names '
+                             f'are looked up under {DATA_DIR})')
     parser.add_argument('-c', '--confidence', dest='confidence', type=float,
                         default=0.25,
                         help='Minimum confidence threshold (default: 0.25)')
@@ -206,6 +211,7 @@ def main():
                              'report (default: 0.7)')
     args = parser.parse_args()
 
+    args.directory = resolve(args.directory, DATA_DIR)
     if not os.path.exists(args.directory):
         sys.exit(f"Error: directory {args.directory} does not exist")
 

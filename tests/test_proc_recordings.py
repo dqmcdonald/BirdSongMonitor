@@ -118,50 +118,38 @@ class TestExtractDateAndEvent:
 
 class TestCreateDb:
 
-    def _chdir(self, tmp_path):
-        """Context manager that changes cwd then restores it."""
-        import contextlib
-
-        @contextlib.contextmanager
-        def _ctx():
-            orig = os.getcwd()
-            os.chdir(tmp_path)
-            try:
-                yield
-            finally:
-                os.chdir(orig)
-
-        return _ctx()
+    @pytest.fixture(autouse=True)
+    def _data_dir(self, tmp_path, monkeypatch):
+        """Point DATA_DIR at a scratch directory so tests never touch the real one."""
+        data_dir = tmp_path / "data"
+        monkeypatch.setattr(proc_recordings, "DATA_DIR", data_dir)
 
     def test_creates_db_file(self, tmp_path):
         recordings_dir = str(tmp_path / "mysite")
         os.makedirs(recordings_dir)
-        with self._chdir(tmp_path):
-            conn = proc_recordings.create_db(recordings_dir)
-            conn.close()
-        assert (tmp_path / "mysite.db").exists()
+        conn = proc_recordings.create_db(recordings_dir)
+        conn.close()
+        assert (proc_recordings.DATA_DIR / "mysite.db").exists()
 
     def test_creates_detection_table(self, tmp_path):
         recordings_dir = str(tmp_path / "site")
         os.makedirs(recordings_dir)
-        with self._chdir(tmp_path):
-            conn = proc_recordings.create_db(recordings_dir)
-            cur = conn.cursor()
-            cur.execute(
-                "SELECT name FROM sqlite_master WHERE type='table' AND name='detection'"
-            )
-            assert cur.fetchone() is not None
-            conn.close()
+        conn = proc_recordings.create_db(recordings_dir)
+        cur = conn.cursor()
+        cur.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name='detection'"
+        )
+        assert cur.fetchone() is not None
+        conn.close()
 
     def test_detection_table_has_eight_columns(self, tmp_path):
         recordings_dir = str(tmp_path / "cols")
         os.makedirs(recordings_dir)
-        with self._chdir(tmp_path):
-            conn = proc_recordings.create_db(recordings_dir)
-            cur = conn.cursor()
-            cur.execute("PRAGMA table_info(detection)")
-            cols = [row[1] for row in cur.fetchall()]
-            conn.close()
+        conn = proc_recordings.create_db(recordings_dir)
+        cur = conn.cursor()
+        cur.execute("PRAGMA table_info(detection)")
+        cols = [row[1] for row in cur.fetchall()]
+        conn.close()
         assert cols == [
             "file_name", "event", "date", "common_name",
             "scientific_name", "start_time", "end_time", "confidence",
@@ -170,18 +158,17 @@ class TestCreateDb:
     def test_existing_db_is_not_recreated(self, tmp_path):
         recordings_dir = str(tmp_path / "site2")
         os.makedirs(recordings_dir)
-        with self._chdir(tmp_path):
-            conn = proc_recordings.create_db(recordings_dir)
-            conn.execute(
-                "INSERT INTO detection VALUES(?,?,?,?,?,?,?,?)",
-                ("f.WAV", "Sunrise", "2026-01-01", "Robin", "Erithacus", 0, 3, 0.9),
-            )
-            conn.commit()
-            conn.close()
+        conn = proc_recordings.create_db(recordings_dir)
+        conn.execute(
+            "INSERT INTO detection VALUES(?,?,?,?,?,?,?,?)",
+            ("f.WAV", "Sunrise", "2026-01-01", "Robin", "Erithacus", 0, 3, 0.9),
+        )
+        conn.commit()
+        conn.close()
 
-            conn2 = proc_recordings.create_db(recordings_dir)
-            count = conn2.execute("SELECT COUNT(*) FROM detection").fetchone()[0]
-            conn2.close()
+        conn2 = proc_recordings.create_db(recordings_dir)
+        count = conn2.execute("SELECT COUNT(*) FROM detection").fetchone()[0]
+        conn2.close()
 
         assert count == 1
 

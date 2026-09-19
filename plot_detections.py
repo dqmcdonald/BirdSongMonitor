@@ -27,6 +27,8 @@ import matplotlib.pyplot as plt
 import matplotlib.dates as mdates
 import matplotlib.cm as cm
 
+from paths import DATA_DIR, resolve
+
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -34,14 +36,16 @@ import matplotlib.cm as cm
 
 def fetch_species_image(species: str):
     # Return a PIL Image for the species, or None if none can be found.
-    # Checks bird_photos/<species>.png first; falls back to Wikipedia.
-    local_path = os.path.join(
-        os.path.dirname(os.path.abspath(__file__)),
-        "bird_photos",
-        species.replace(" ", "_") + ".png",
-    )
-    if os.path.exists(local_path):
-        return Image.open(local_path).convert("RGB")
+    # Checks DATA_DIR/bird_photos/<species>.png (falling back to the legacy
+    # location next to this script), then falls back to Wikipedia.
+    photo_name = species.replace(" ", "_") + ".png"
+    candidates = [
+        DATA_DIR / "bird_photos" / photo_name,
+        os.path.join(os.path.dirname(os.path.abspath(__file__)), "bird_photos", photo_name),
+    ]
+    for local_path in candidates:
+        if os.path.exists(local_path):
+            return Image.open(local_path).convert("RGB")
 
     headers = {"User-Agent": "BirdSongMonitor/1.0"}
     try:
@@ -295,7 +299,7 @@ def plot_daily(dates, species_counts, confidence, label, species, event, img, ou
             ax.axvspan(md - half, md + half, color="#d0d0d0", zorder=0)
 
     if multi:
-        _cmap_fn = cm.get_cmap(cmap)  # pylint: disable=no-member
+        _cmap_fn = matplotlib.colormaps[cmap]
         _n = len(all_species)
 
         def species_color(i):
@@ -896,7 +900,8 @@ def main():
         prog="plot_detections",
         description="Plot bird detections from a BirdNET SQLite database",
     )
-    parser.add_argument("db_name", help="Path to the SQLite database")
+    parser.add_argument("db_name",
+        help=f"Path to the SQLite database (bare names are looked up under {DATA_DIR})")
     parser.add_argument(
         "--plot",
         dest="plot",
@@ -967,6 +972,8 @@ def main():
         help="End date filter inclusive (DD/MM/YYYY)",
     )
     args = parser.parse_args()
+
+    args.db_name = resolve(args.db_name, DATA_DIR)
 
     date_from = _parse_date(args.date_from)
     date_to = _parse_date(args.date_to)

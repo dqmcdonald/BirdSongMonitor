@@ -20,6 +20,7 @@ import matplotlib.pyplot as plt
 from matplotlib.figure import Figure
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg, NavigationToolbar2Tk
 
+from paths import DATA_DIR, resolve
 from query_detections import play_detection, extract_detections, _expand_clip_window
 from upload_to_inaturalist import load_location, upload_observation, extract_clip
 from plot_detections import (
@@ -661,6 +662,7 @@ class App:
     def _browse(self):
         path = filedialog.askopenfilename(
             title="Open database",
+            initialdir=str(DATA_DIR) if DATA_DIR.is_dir() else None,
             filetypes=[("SQLite databases", "*.db"), ("All files", "*.*")],
         )
         if path:
@@ -668,7 +670,11 @@ class App:
             self._plot()
 
     def _browse_recordings(self):
-        path = filedialog.askdirectory(title="Select recordings directory", parent=self.root)
+        path = filedialog.askdirectory(
+            title="Select recordings directory",
+            initialdir=str(DATA_DIR) if DATA_DIR.is_dir() else None,
+            parent=self.root,
+        )
         if path:
             self.recordings_dir.set(path)
 
@@ -1147,7 +1153,8 @@ def main():
         description="BirdSong Monitor — interactive plot GUI",
     )
     parser.add_argument("db_name", nargs="?", default=None,
-                        help="SQLite database to open on launch")
+                        help=f"SQLite database to open on launch (bare names are "
+                             f"looked up under {DATA_DIR})")
     parser.add_argument("-c", "--confidence", type=float, default=0.75,
                         metavar="CONF",
                         help="minimum confidence threshold (default: 0.75)")
@@ -1161,6 +1168,8 @@ def main():
                         metavar="NAME",
                         help="site label shown in plot titles")
     args = parser.parse_args()
+    if args.db_name:
+        args.db_name = resolve(args.db_name, DATA_DIR)
 
     root = tk.Tk()
     App(root, args)
