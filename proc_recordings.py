@@ -139,7 +139,18 @@ def proc_recordings(directory: str, conn, confidence: float):
     """Process all WAV files in directory and record detections in the database."""
     files = sorted(glob.glob(directory + "/*.WAV") + glob.glob(directory + "/*.wav"))
     processed = load_processed_files(conn)
-    for f in tqdm(files, desc="Processing", unit="file"):
+
+    # Filter out the already-processed files up front so the progress bar
+    # measures only the work that actually has to be done.
+    pending = [f for f in files if os.path.basename(f) not in processed]
+    skipped = len(files) - len(pending)
+
+    print(f"{len(files)} recording(s) found, {skipped} already in the database, "
+          f"{len(pending)} to process")
+    if not pending:
+        return
+
+    for f in tqdm(pending, desc="Processing", unit="file"):
         process_rec(f, conn, processed, confidence)
 
 
