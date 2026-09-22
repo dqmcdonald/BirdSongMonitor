@@ -41,6 +41,16 @@ EVENT_BY_PREFIX = {
 }
 
 
+def env_with_data_dir(data_dir) -> dict:
+    """Environment that points the scripts at data_dir instead of the real one.
+
+    proc_recordings.py writes its database under DATA_DIR (see paths.py), not
+    the current directory, so the tests must override BIRDSONG_DATA_DIR to keep
+    the run inside a temporary directory.
+    """
+    return {**os.environ, "BIRDSONG_DATA_DIR": str(data_dir)}
+
+
 @pytest.fixture(scope="module")
 def processed_db(tmp_path_factory):
     """
@@ -51,6 +61,7 @@ def processed_db(tmp_path_factory):
     result = subprocess.run(
         [sys.executable, PROC_SCRIPT, TEST_RECORDINGS_DIR],
         cwd=str(run_dir),
+        env=env_with_data_dir(run_dir),
         capture_output=True,
         text=True,
         timeout=600,
@@ -166,6 +177,7 @@ def test_idempotent_second_run_adds_no_rows(processed_db):
     subprocess.run(
         [sys.executable, PROC_SCRIPT, TEST_RECORDINGS_DIR],
         cwd=os.path.dirname(processed_db),
+        env=env_with_data_dir(os.path.dirname(processed_db)),
         capture_output=True,
         text=True,
         timeout=60,
