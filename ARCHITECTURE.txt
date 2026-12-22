@@ -5,10 +5,10 @@ Overview
 --------
 Python pipeline for processing bird song recordings captured at sunrise/sunset/noon
 using a custom hardware recorder (Teensy 3.6 + MEMS microphone).  Recordings are
-analysed with BirdNET via the birdnetlib library and results are stored in SQLite
+analysed with BirdNET V3.0 via the birdnet library and results are stored in SQLite
 databases.
 
-Location is hardcoded for Christchurch, New Zealand:
+Location is hardcoded for Christchurch, New Zealand (in birdnet_model.py):
   LATITUDE  = -43.62674558206582
   LONGITUDE = 172.72602916819974
 
@@ -34,13 +34,13 @@ proc_recordings.py
     -c CONFIDENCE Minimum confidence threshold (default: 0.25)
 
   Behaviour:
-    - The BirdNET Analyzer model is loaded once at module import (takes several seconds).
-    - The SQLite database is named after the recording directory (<basename>.db) and
-      created in the current working directory.
+    - The BirdNET model is loaded once, and only if there are files to process.
+    - The SQLite database is named after the recording directory (<basename>_v3.db)
+      and created in DATA_DIR (see paths.py).
     - All previously processed filenames are loaded into a set on startup so per-file
       duplicate checks are O(1).
     - For each WAV file: parses date/event from filename, skips if already in DB,
-      runs birdnetlib Recording.analyze(), then inserts one DUMMY sentinel row (so
+      runs BirdAnalyzer.detect(), then inserts one DUMMY sentinel row (so
       empty files are not re-analysed) followed by one row per detection.
     - Uses tqdm for progress display.
 
@@ -50,6 +50,16 @@ proc_recordings.py
     load_processed_files(conn)         Return set of already-processed filenames.
     process_rec(filename, conn, ...)   Analyse one WAV and insert results.
     proc_recordings(directory, conn)   Iterate over all WAV files in directory.
+
+
+birdnet_model.py
+  Wraps the birdnet library for proc_recordings.py and species_list.py.
+
+  BirdAnalyzer runs the BirdNET V3.0 acoustic model in worker processes and keeps
+  only birds that the V3.0 geographic model expects at the location in that week.
+  V3.0 also recognises insects, frogs and mammals; these are dropped.  Birds that
+  V3.0 renamed keep their V2.4 names (COMMON_NAMES).  Files that cannot be read
+  raise OSError, so they are not marked as processed.
 
 
 query_detections.py
@@ -144,7 +154,7 @@ gui_plot_detections.py
 
 species_list.py
   Utility that prints the BirdNET expected species list for the hardcoded
-  Christchurch, NZ location using birdnetlib.SpeciesList.
+  Christchurch, NZ location using the V3.0 geographic model.
 
   Usage:
     python species_list.py
@@ -185,8 +195,9 @@ Two formats are parsed by extract_date_and_event():
 Data Layout
 -----------
 Recordings for each site are kept in their own directory.  The processing script
-creates a database named after that directory (<site>.db) in the current working
-directory.
+creates a database named after that directory (<site>_v3.db) in DATA_DIR.
+Databases named <site>.db hold older BirdNET V2.4 detections; the scores of the two
+versions are not comparable.
 
 Bird photos (PNG) live in bird_photos/ named <Common_Name_With_Underscores>.png
 and are used by plot_detections.py when plotting a single species.
@@ -194,7 +205,7 @@ and are used by plot_detections.py when plotting a single species.
 
 Dependencies
 ------------
-  birdnetlib    BirdNET-Analyzer Python wrapper
+  birdnet       BirdNET models
   matplotlib    Plotting
   numpy         Numerical operations in plot_detections.py
   Pillow (PIL)  Bird photo handling
@@ -202,4 +213,4 @@ Dependencies
   tqdm          Progress bar in proc_recordings.py
   tkinter       GUI (standard library on macOS/Windows)
 
-Install with pip — no requirements.txt exists.
+Install with: pip install -r requirements.txt

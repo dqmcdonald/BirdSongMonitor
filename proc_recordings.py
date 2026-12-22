@@ -15,28 +15,21 @@ import sqlite3
 import sys
 from datetime import datetime
 
-from birdnetlib import Recording
-from birdnetlib.analyzer import Analyzer
 from tqdm import tqdm
 
-from paths import DATA_DIR, resolve
-
-# Recording location: Christchurch, New Zealand
-LONGITUDE = 172.72602916819974
-LATITUDE = -43.62674558206582
-
-# Module-level so the model is loaded once; initialisation takes several seconds.
-analyzer = Analyzer()
+from birdnet_model import BirdAnalyzer
+from paths import DATA_DIR, DB_SUFFIX, resolve
 
 
 def create_db(recordings_dir):
     """Create or open the SQLite database for the given recordings directory."""
-    # DB is named after the directory and created under DATA_DIR.
+    # DB is named after the directory and created under DATA_DIR. The suffix
+    # keeps these detections apart from those of older BirdNET versions.
     # Existence must be checked before sqlite3.connect(), which creates the file.
     base_name = os.path.basename(os.path.normpath(recordings_dir))
 
     DATA_DIR.mkdir(parents=True, exist_ok=True)
-    db_name = str(DATA_DIR / (base_name + ".db"))
+    db_name = str(DATA_DIR / (base_name + DB_SUFFIX + ".db"))
     db_exists = os.path.exists(db_name)
 
     conn = sqlite3.connect(db_name)
@@ -88,7 +81,7 @@ def load_processed_files(conn) -> set:
     return {row[0] for row in cur.execute("SELECT DISTINCT file_name FROM detection")}
 
 
-def process_rec(filename: str, conn, processed: set, confidence: float):
+def process_rec(filename: str, conn, processed: set, analyzer):
     """Analyze a single WAV file and insert its detections into the database."""
     base_name = os.path.basename(filename)
 
@@ -102,15 +95,7 @@ def process_rec(filename: str, conn, processed: set, confidence: float):
         return
 
     try:
-        recording = Recording(
-            analyzer,
-            filename,
-            lat=LATITUDE,
-            lon=LONGITUDE,
-            date=dt,
-            min_conf=confidence
-        )
-        recording.analyze()
+        detections = analyzer.detect(filename, dt)
     except (OSError, RuntimeError, ValueError) as e:
         tqdm.write(f"   Error analyzing {base_name}: {e}")
         return
@@ -121,9 +106,9 @@ def process_rec(filename: str, conn, processed: set, confidence: float):
     cur.execute("""
     INSERT into detection VALUES(?,?,?,?,?,?,?,?) """,
         (base_name, event, dt, "DUMMY", "DUMMY", 0.0, 0.0, 0.0))
-    if recording.detections:
+    if detections:
         tqdm.write(f"  {base_name}")
-        for dec in recording.detections:
+        for dec in detections:
             cur.execute("""
                 INSERT into detection VALUES(?,?,?,?,?,?,?,?) """,
                 (base_name, event, dt, dec["common_name"], dec["scientific_name"],
@@ -150,8 +135,10 @@ def proc_recordings(directory: str, conn, confidence: float):
     if not pending:
         return
 
-    for f in tqdm(pending, desc="Processing", unit="file"):
-        process_rec(f, conn, processed, confidence)
+    # Created only when there is work to do: loading the model takes several seconds.
+    with BirdAnalyzer(confidence) as analyzer:
+        for f in tqdm(pending, desc="Processing", unit="file"):
+            process_rec(f, conn, processed, analyzer)
 
 
 def rare_threshold(counts) -> int:

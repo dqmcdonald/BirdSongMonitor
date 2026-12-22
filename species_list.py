@@ -1,18 +1,20 @@
 # Prints out species list for Christchurch
 
-from birdnetlib.species import SpeciesList
 from datetime import datetime
 
-LONGITUDE =  172.72602916819974
-LATITUDE =  -43.62674558206582
+from birdnet_model import BirdAnalyzer, split_label
 
-species = SpeciesList()
-species_list = species.return_list(
-    lon=LONGITUDE, lat=LATITUDE, date=datetime(year=2025, month=9, day=11)
-)
+# Only list the more likely species; detections use a lower threshold.
+THRESHOLD = 0.3
 
 
-for s in species_list:
-    cn = s["common_name"]
-    sn = s["scientific_name"]
-    print(f"{cn:<25} : {sn} ")
+def main():
+    """Print the birds BirdNET expects at the recording location."""
+    analyzer = BirdAnalyzer()
+    labels = analyzer.expected_species(datetime(year=2025, month=9, day=11), THRESHOLD)
+    for sn, cn in sorted((split_label(s) for s in labels), key=lambda n: n[1]):
+        print(f"{cn:<25} : {sn} ")
+
+
+if __name__ == '__main__':
+    main()

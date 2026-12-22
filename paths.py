@@ -14,6 +14,23 @@ from pathlib import Path
 DATA_DIR = Path(os.environ.get("BIRDSONG_DATA_DIR", "~/Documents/BirdSongMonitorData")).expanduser()
 
 
+# Added to the names of databases holding BirdNET V3.0 detections. V3.0 scores
+# are not comparable with those of V2.4, whose databases are named <site>.db.
+DB_SUFFIX = "_v3"
+
+
+def site_stem(db_name) -> str:
+    """Return a database path without its extension and DB_SUFFIX."""
+    return os.path.splitext(str(db_name))[0].removesuffix(DB_SUFFIX)
+
+
+def default_recordings_dir(db_name) -> str:
+    """Return the recordings directory a database was created from."""
+    stem = os.path.splitext(str(db_name))[0]
+    # A site directory may itself be called <something>_v3.
+    return stem if os.path.isdir(stem) else site_stem(db_name)
+
+
 def resolve(path_str: str, data_dir) -> str:
     """Resolve a user-supplied path against data_dir.
 

@@ -72,7 +72,7 @@ def processed_db(tmp_path_factory):
         f"stderr:\n{result.stderr}\n"
         f"stdout:\n{result.stdout}"
     )
-    db_path = run_dir / "test_recordings.db"
+    db_path = run_dir / "test_recordings_v3.db"
     assert db_path.exists(), "Database file was not created"
     return str(db_path)
 
@@ -165,6 +165,17 @@ def test_detections_confidence_in_valid_range(processed_db):
     ).fetchone()[0]
     conn.close()
     assert bad == 0
+
+
+@pytest.mark.integration
+def test_only_expected_birds_are_stored(processed_db):
+    """Common local birds are found; other sounds and distant species are not."""
+    conn = sqlite3.connect(processed_db)
+    names = {row[0] for row in conn.execute("SELECT DISTINCT common_name FROM detection")}
+    conn.close()
+    assert {"New Zealand Fantail", "Silvereye", "Eurasian Blackbird", "Gray Gerygone"} <= names
+    # The model reports all of these in test_recordings/ without the filters.
+    assert not names & {"Domestic Dog", "Gray Wolf", "White-throated Sparrow"}
 
 
 @pytest.mark.integration
