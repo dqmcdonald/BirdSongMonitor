@@ -1,0 +1,9 @@
+# Versions known to work together (Python 3.12, Intel macOS).
+birdnet==1.8.0
+matplotlib==3.11.2
+numpy==1.26.4
+pandas==2.3.3
+Pillow==12.3.0
+pytest==9.1.1
+requests==2.34.2
+tqdm==4.70.1

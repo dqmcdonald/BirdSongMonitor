@@ -20,7 +20,7 @@ import matplotlib.pyplot as plt
 from matplotlib.figure import Figure
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg, NavigationToolbar2Tk
 
-from paths import DATA_DIR, resolve
+from paths import DATA_DIR, default_recordings_dir, resolve
 from query_detections import play_detection, extract_detections, _expand_clip_window
 from upload_to_inaturalist import load_location, upload_observation, extract_clip
 from plot_detections import (
@@ -657,7 +657,7 @@ class App:
         self._load_species()
         db = self.db_path.get().strip()
         if db:
-            self.recordings_dir.set(os.path.splitext(db)[0])
+            self.recordings_dir.set(default_recordings_dir(db))
 
     def _browse(self):
         path = filedialog.askopenfilename(
@@ -851,7 +851,7 @@ class App:
         recordings_dir = self.recordings_dir.get().strip()
         if not recordings_dir:
             db = self.db_path.get().strip()
-            recordings_dir = os.path.splitext(db)[0]
+            recordings_dir = default_recordings_dir(db)
 
         if not os.path.isdir(recordings_dir):
             messagebox.showerror(
@@ -948,7 +948,7 @@ class App:
             )
             return
 
-        recordings_dir = self.recordings_dir.get().strip() or os.path.splitext(db)[0]
+        recordings_dir = self.recordings_dir.get().strip() or default_recordings_dir(db)
         has_wav_dir    = os.path.isdir(recordings_dir)
 
         dlg = _UploadDialog(self.root, species, has_wav_dir)
@@ -1092,7 +1092,7 @@ class App:
 
         recordings_dir = self.recordings_dir.get().strip()
         if not recordings_dir:
-            recordings_dir = os.path.splitext(db)[0]
+            recordings_dir = default_recordings_dir(db)
         if not os.path.isdir(recordings_dir):
             messagebox.showerror(
                 "Recordings not found",

@@ -1,14 +1,18 @@
 # BirdSongMonitor
 
-Python scripts for processing bird song recordings captured at sunrise, sunset, and noon using a custom hardware recorder (Teensy 3.6 + MEMS microphone). Recordings are analysed with [BirdNET](https://github.com/birdnet-team/birdnet) via the `birdnetlib` Python library and results stored in SQLite databases.
+Python scripts for processing bird song recordings captured at sunrise, sunset, and noon using a custom hardware recorder (Teensy 3.6 + MEMS microphone). Recordings are analysed with [BirdNET](https://github.com/birdnet-team/birdnet) V3.0 via the `birdnet` Python library and results stored in SQLite databases.
 
 Location is hardcoded for Christchurch, New Zealand.
 
 ## Dependencies
 
-Install manually with pip — no `requirements.txt` exists.
+```
+pip install -r requirements.txt
+```
 
-- `birdnetlib` — Python wrapper for BirdNET-Analyzer
+The BirdNET V3.0 models (about 360 MB) are downloaded the first time they are needed.
+
+- `birdnet` — BirdNET models
 - `matplotlib` — plotting
 - `numpy` — array operations (used by `plot_detections.py`)
 - `Pillow` (`PIL`) — bird photo handling in `plot_detections.py`
@@ -19,7 +23,7 @@ Install manually with pip — no `requirements.txt` exists.
 
 ### `proc_recordings.py` — process recordings
 
-Runs BirdNET on every `.WAV` file in a directory and stores detections in a SQLite database named after the directory (`<dirname>.db`), created in the current working directory. Already-processed files are skipped automatically. Once all new files are processed, a summary report lists every detected species at or above the reporting confidence, sorted from least to most common across the database, and highlights (`*`) those in the bottom quartile of occurrence — the rarest species.
+Runs BirdNET on every `.WAV` file in a directory and stores detections in a SQLite database named after the directory (`<dirname>_v3.db`), created in the data directory (`~/Documents/BirdSongMonitorData`, or `BIRDSONG_DATA_DIR` if set). Only birds that BirdNET expects near Christchurch at that time of year are stored. Already-processed files are skipped automatically. Once all new files are processed, a summary report lists every detected species at or above the reporting confidence, sorted from least to most common across the database, and highlights (`*`) those in the bottom quartile of occurrence — the rarest species.
 
 ```
 python proc_recordings.py <directory> [-c CONFIDENCE] [-r REPORT_CONFIDENCE]
@@ -51,7 +55,7 @@ python query_detections.py <db_name.db> [options]
 | `-p`, `--play` | off | Play audio for each detection (requires `-s`; macOS only) |
 | `--extract` | off | Extract each matching detection as an individual WAV file |
 | `--extract-dir DIR` | `extracted/` | Output directory for extracted WAV files |
-| `--recordings-dir DIR` | `<db_stem>/` | Directory containing WAV files (for `--play` and `--extract`) |
+| `--recordings-dir DIR` | `<site>/` | Directory containing WAV files (for `--play` and `--extract`) |
 
 **Statistics flags** (all respect `-c`, `-e`, `-s`, `--from`, `--to`):
 
@@ -167,13 +171,13 @@ python upload_to_inaturalist.py <db_name.db> -s <species> [options]
 | `--lat` | (from `locations.json`) | Latitude override |
 | `--lon` | (from `locations.json`) | Longitude override |
 | `--token` | `$INATURALIST_TOKEN` | iNaturalist API token |
-| `--recordings-dir DIR` | `<db_stem>/` | Directory with source WAV files |
+| `--recordings-dir DIR` | `<site>/` | Directory with source WAV files |
 | `--attach-audio` | off | Attach the best-confidence detection as a WAV clip |
 | `--dry-run` | off | Preview what would be uploaded without making API calls |
 
 #### `locations.json`
 
-Optional file in the project root mapping database stem names to coordinates and a human-readable place name:
+Optional file in the project root mapping site names to coordinates and a human-readable place name:
 
 ```json
 {
@@ -194,7 +198,7 @@ python species_list.py
 
 ## Tests
 
-The test suite uses [pytest](https://docs.pytest.org/) and covers `proc_recordings.py`, `query_detections.py`, and `plot_detections.py`.
+The test suite uses [pytest](https://docs.pytest.org/) and covers `birdnet_model.py`, `paths.py`, `proc_recordings.py`, `query_detections.py`, and `plot_detections.py`.
 
 Install pytest if needed:
 
@@ -251,10 +255,14 @@ Sentinel `DUMMY` rows mark files that were processed but yielded no detections, 
 Multiple recording sessions are kept as separate directories, each with its own `.db`:
 
 ```
-hackthorne/   →  hackthorne.db
-ranui/        →  ranui.db
-samsgully/    →  samsgully.db
+hackthorne/   →  hackthorne_v3.db
+ranui/        →  ranui_v3.db
+samsgully/    →  samsgully_v3.db
 ```
+
+Databases without the `_v3` suffix hold detections made with BirdNET V2.4 (via `birdnetlib`). They still work with all the query, plot and upload scripts, which find the same `<site>/` recordings for both. Don't combine or compare counts between the two: V3.0 detects far more birds in the same recordings, and its confidence scores are on a different scale. To get V3.0 results for older recordings, run `proc_recordings.py` on the directory again; the V2.4 database is left as it is.
+
+V3.0 renamed some species. The names already used in the V2.4 databases and `bird_photos/` are kept (see `COMMON_NAMES` in `birdnet_model.py`).
 
 Local bird photos (PNG, named `<Common_Name_With_Underscores>.png`) live in `bird_photos/` and are used by `plot_detections.py` when plotting a single species.
 

@@ -1,28 +1,21 @@
 """
 Unit tests for proc_recordings.py.
 
-birdnetlib is mocked at module level so the BirdNET model never loads here.
+The analyzer is replaced by a stand-in, so the BirdNET model never loads here.
 End-to-end tests that exercise the real model live in test_integration.py.
 """
 import os
 import sqlite3
 import sys
 from datetime import datetime
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
-# ------------------------------------------------------------------
-# Mock birdnetlib *before* importing proc_recordings to avoid loading
-# the BirdNET model (a several-second operation).
-# ------------------------------------------------------------------
-for _mod in ("birdnetlib", "birdnetlib.analyzer"):
-    sys.modules.setdefault(_mod, MagicMock())
-
-import pytest  # noqa: E402
+import pytest
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, PROJECT_ROOT)
 
-import proc_recordings  # noqa: E402  (import after sys.modules patch)
+import proc_recordings  # noqa: E402
 
 
 # ===========================================================================
@@ -129,7 +122,7 @@ class TestCreateDb:
         os.makedirs(recordings_dir)
         conn = proc_recordings.create_db(recordings_dir)
         conn.close()
-        assert (proc_recordings.DATA_DIR / "mysite.db").exists()
+        assert (proc_recordings.DATA_DIR / "mysite_v3.db").exists()
 
     def test_creates_detection_table(self, tmp_path):
         recordings_dir = str(tmp_path / "site")
@@ -239,22 +232,21 @@ class TestProcessRec:
     def test_skips_already_processed_file(self, tmp_path):
         conn = self._make_db(tmp_path)
         processed = {"SR_2026_03_12_07_06.WAV"}
-        proc_recordings.process_rec("SR_2026_03_12_07_06.WAV", conn, processed, 0.25)
+        proc_recordings.process_rec("SR_2026_03_12_07_06.WAV", conn, processed, MagicMock())
         assert conn.execute("SELECT COUNT(*) FROM detection").fetchone()[0] == 0
         conn.close()
 
     def test_skips_invalid_filename_silently(self, tmp_path):
         conn = self._make_db(tmp_path)
-        proc_recordings.process_rec("bad_file_name.WAV", conn, set(), 0.25)
+        proc_recordings.process_rec("bad_file_name.WAV", conn, set(), MagicMock())
         assert conn.execute("SELECT COUNT(*) FROM detection").fetchone()[0] == 0
         conn.close()
 
     def test_inserts_dummy_sentinel_when_no_detections(self, tmp_path):
         conn = self._make_db(tmp_path)
-        mock_rec = MagicMock()
-        mock_rec.detections = []
-        with patch.object(proc_recordings, "Recording", return_value=mock_rec):
-            proc_recordings.process_rec("SR_2026_03_12_07_06.WAV", conn, set(), 0.25)
+        analyzer = MagicMock()
+        analyzer.detect.return_value = []
+        proc_recordings.process_rec("SR_2026_03_12_07_06.WAV", conn, set(), analyzer)
         rows = conn.execute(
             "SELECT common_name, confidence FROM detection"
         ).fetchall()
@@ -263,8 +255,8 @@ class TestProcessRec:
 
     def test_inserts_dummy_plus_detections(self, tmp_path):
         conn = self._make_db(tmp_path)
-        mock_rec = MagicMock()
-        mock_rec.detections = [
+        analyzer = MagicMock()
+        analyzer.detect.return_value = [
             {
                 "common_name": "Eurasian Blackbird",
                 "scientific_name": "Turdus merula",
@@ -273,8 +265,7 @@ class TestProcessRec:
                 "confidence": 0.85,
             }
         ]
-        with patch.object(proc_recordings, "Recording", return_value=mock_rec):
-            proc_recordings.process_rec("SR_2026_03_12_07_06.WAV", conn, set(), 0.25)
+        proc_recordings.process_rec("SR_2026_03_12_07_06.WAV", conn, set(), analyzer)
         rows = conn.execute(
             "SELECT common_name, confidence FROM detection ORDER BY confidence"
         ).fetchall()
@@ -286,10 +277,9 @@ class TestProcessRec:
 
     def test_file_added_to_processed_set_implicitly(self, tmp_path):
         conn = self._make_db(tmp_path)
-        mock_rec = MagicMock()
-        mock_rec.detections = []
-        with patch.object(proc_recordings, "Recording", return_value=mock_rec):
-            proc_recordings.process_rec("SR_2026_03_12_07_06.WAV", conn, set(), 0.25)
+        analyzer = MagicMock()
+        analyzer.detect.return_value = []
+        proc_recordings.process_rec("SR_2026_03_12_07_06.WAV", conn, set(), analyzer)
         # The DUMMY sentinel means load_processed_files will now return the file
         result = proc_recordings.load_processed_files(conn)
         assert "SR_2026_03_12_07_06.WAV" in result
@@ -297,32 +287,53 @@ class TestProcessRec:
 
     def test_event_stored_correctly_for_sr(self, tmp_path):
         conn = self._make_db(tmp_path)
-        mock_rec = MagicMock()
-        mock_rec.detections = []
-        with patch.object(proc_recordings, "Recording", return_value=mock_rec):
-            proc_recordings.process_rec("SR_2026_03_12_07_06.WAV", conn, set(), 0.25)
+        analyzer = MagicMock()
+        analyzer.detect.return_value = []
+        proc_recordings.process_rec("SR_2026_03_12_07_06.WAV", conn, set(), analyzer)
         event = conn.execute("SELECT event FROM detection").fetchone()[0]
         assert event == "Sunrise"
         conn.close()
 
     def test_event_stored_correctly_for_da(self, tmp_path):
         conn = self._make_db(tmp_path)
-        mock_rec = MagicMock()
-        mock_rec.detections = []
-        with patch.object(proc_recordings, "Recording", return_value=mock_rec):
-            proc_recordings.process_rec("DA_2026_03_12_10_38.WAV", conn, set(), 0.25)
+        analyzer = MagicMock()
+        analyzer.detect.return_value = []
+        proc_recordings.process_rec("DA_2026_03_12_10_38.WAV", conn, set(), analyzer)
         event = conn.execute("SELECT event FROM detection").fetchone()[0]
         assert event == "Day"
         conn.close()
 
+    def test_unreadable_file_is_not_marked_processed(self, tmp_path):
+        conn = self._make_db(tmp_path)
+        analyzer = MagicMock()
+        analyzer.detect.side_effect = OSError("not readable as audio")
+        proc_recordings.process_rec("SR_2026_03_12_07_06.WAV", conn, set(), analyzer)
+        assert proc_recordings.load_processed_files(conn) == set()
+        conn.close()
+
     def test_analyze_error_is_swallowed(self, tmp_path):
         conn = self._make_db(tmp_path)
-        mock_rec = MagicMock()
-        mock_rec.analyze.side_effect = RuntimeError("BirdNET exploded")
-        with patch.object(proc_recordings, "Recording", return_value=mock_rec):
-            proc_recordings.process_rec("SR_2026_03_12_07_06.WAV", conn, set(), 0.25)
+        analyzer = MagicMock()
+        analyzer.detect.side_effect = RuntimeError("BirdNET exploded")
+        proc_recordings.process_rec("SR_2026_03_12_07_06.WAV", conn, set(), analyzer)
         assert conn.execute("SELECT COUNT(*) FROM detection").fetchone()[0] == 0
         conn.close()
+
+
+# ===========================================================================
+# proc_recordings
+# ===========================================================================
+
+def test_model_is_not_loaded_when_nothing_is_pending(tmp_path, monkeypatch):
+    analyzer_class = MagicMock()
+    monkeypatch.setattr(proc_recordings, "BirdAnalyzer", analyzer_class)
+    conn = sqlite3.connect(":memory:")
+    conn.execute("CREATE TABLE detection(file_name)")
+    conn.execute("INSERT INTO detection VALUES('SR_2026_03_12_07_06.WAV')")
+    (tmp_path / "SR_2026_03_12_07_06.WAV").touch()
+    proc_recordings.proc_recordings(str(tmp_path), conn, 0.25)
+    analyzer_class.assert_not_called()
+    conn.close()
 
 
 # ===========================================================================

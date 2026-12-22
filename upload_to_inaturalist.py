@@ -25,7 +25,7 @@ from datetime import datetime
 
 import requests
 
-from paths import DATA_DIR, resolve
+from paths import DATA_DIR, default_recordings_dir, resolve, site_stem
 from query_detections import resolve_species, _expand_clip_window
 
 INATURALIST_API = "https://api.inaturalist.org/v1"
@@ -42,6 +42,8 @@ def load_location(db_name: str, lat_arg: float, lon_arg: float) -> tuple[float, 
     if os.path.exists(LOCATIONS_FILE):
         with open(LOCATIONS_FILE, encoding='utf-8') as f:
             locs = json.load(f)
+        if db_stem not in locs:
+            db_stem = os.path.basename(site_stem(db_name))
         if db_stem in locs:
             entry = locs[db_stem]
             return entry["lat"], entry["lon"], entry.get("name", db_stem)
@@ -193,7 +195,7 @@ def main():
                         help="iNaturalist API token (or set INATURALIST_TOKEN env var)")
     parser.add_argument("--recordings-dir", dest="recordings_dir", default=None,
                         metavar="DIR",
-                        help="Directory with source WAV files (default: <db_stem>/)")
+                        help="Directory with source WAV files (default: <site>/ for <site>.db or <site>_v3.db)")
     parser.add_argument("--attach-audio", dest="attach_audio", action="store_true",
                         help="Attach the best-confidence detection as an audio clip")
     parser.add_argument("--dry-run", dest="dry_run", action="store_true",
@@ -216,7 +218,7 @@ def main():
     lat, lon, place_name = load_location(args.db_name, args.lat, args.lon)
 
     recordings_dir = resolve(args.recordings_dir, DATA_DIR) if args.recordings_dir \
-        else os.path.splitext(args.db_name)[0]
+        else default_recordings_dir(args.db_name)
     if args.attach_audio and not os.path.isdir(recordings_dir):
         sys.exit(f"Error: recordings directory not found: {recordings_dir}\n"
                  f"Use --recordings-dir to specify the WAV file location.")

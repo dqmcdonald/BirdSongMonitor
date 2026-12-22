@@ -17,7 +17,7 @@ import wave
 from collections import defaultdict
 from datetime import datetime, timedelta
 
-from paths import DATA_DIR, resolve
+from paths import DATA_DIR, default_recordings_dir, resolve
 
 def _parse_date(date_str: str) -> str:
     """Accept DD/MM/YYYY or YYYY-MM-DD and return YYYY-MM-DD for SQLite."""
@@ -742,7 +742,7 @@ def main():
         help="output directory for extracted WAV files (default: extracted/)")
     parser.add_argument('--recordings-dir', dest="recordings_dir", default=None,
         metavar="DIR",
-        help="directory containing WAV files (default: <db_stem>/)")
+        help="directory containing WAV files (default: <site>/ for <site>.db or <site>_v3.db)")
     args = parser.parse_args()
 
     if args.play and not args.species:
@@ -786,7 +786,7 @@ def main():
 
     if args.play:
         recordings_dir = resolve(args.recordings_dir, DATA_DIR) if args.recordings_dir \
-            else os.path.splitext(args.db_name)[0]
+            else default_recordings_dir(args.db_name)
         if not os.path.isdir(recordings_dir):
             sys.exit(f"Error: recordings directory not found: {recordings_dir}")
 
@@ -823,7 +823,7 @@ def main():
 
     if args.extract:
         recordings_dir = resolve(args.recordings_dir, DATA_DIR) if args.recordings_dir \
-            else os.path.splitext(args.db_name)[0]
+            else default_recordings_dir(args.db_name)
         if not os.path.isdir(recordings_dir):
             sys.exit(f"Error: recordings directory not found: {recordings_dir}")
         extract_detections(conn, recordings_dir, args.confidence, species,
