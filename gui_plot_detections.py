@@ -20,7 +20,8 @@ import matplotlib.pyplot as plt
 from matplotlib.figure import Figure
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg, NavigationToolbar2Tk
 
-from paths import DATA_DIR, default_recordings_dir, resolve
+from birdnet_model import fold_name
+from paths import DATA_DIR, default_recordings_dir, resolve_db
 from query_detections import play_detection, extract_detections, _expand_clip_window
 from upload_to_inaturalist import load_location, upload_observation, extract_clip
 from plot_detections import (
@@ -696,9 +697,9 @@ class App:
             for name in names:
                 self._species_listbox.insert(tk.END, name)
             if self._initial_species:
-                lower = self._initial_species.lower()
+                folded = fold_name(self._initial_species)
                 for i, name in enumerate(names):
-                    if name.lower() == lower:
+                    if fold_name(name) == folded:
                         self._species_listbox.selection_set(i)
                         self._species_listbox.see(i)
                         self._initial_species = ""
@@ -714,11 +715,11 @@ class App:
         return [self._species_listbox.get(i) for i in indices]
 
     def _species_scroll_to_match(self):
-        query = self._species_search_var.get().lower()
+        query = fold_name(self._species_search_var.get())
         if not query:
             return
         for i in range(self._species_listbox.size()):
-            if query in self._species_listbox.get(i).lower():
+            if query in fold_name(self._species_listbox.get(i)):
                 self._species_listbox.see(i)
                 self._species_listbox.activate(i)
                 return
@@ -1153,8 +1154,8 @@ def main():
         description="BirdSong Monitor — interactive plot GUI",
     )
     parser.add_argument("db_name", nargs="?", default=None,
-                        help=f"SQLite database to open on launch (bare names are "
-                             f"looked up under {DATA_DIR})")
+                        help=f"SQLite database or site name to open on launch "
+                             f"(bare names are looked up under {DATA_DIR})")
     parser.add_argument("-c", "--confidence", type=float, default=0.75,
                         metavar="CONF",
                         help="minimum confidence threshold (default: 0.75)")
@@ -1169,7 +1170,7 @@ def main():
                         help="site label shown in plot titles")
     args = parser.parse_args()
     if args.db_name:
-        args.db_name = resolve(args.db_name, DATA_DIR)
+        args.db_name = resolve_db(args.db_name, DATA_DIR)
 
     root = tk.Tk()
     App(root, args)

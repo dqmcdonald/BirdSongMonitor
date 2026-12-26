@@ -18,6 +18,15 @@ def test_default_recordings_dir(tmp_path, db):
     assert paths.default_recordings_dir(tmp_path / db) == str(tmp_path / "ranui")
 
 
+def test_resolve_db_site_name_prefers_v3(tmp_path):
+    (tmp_path / "ranui").mkdir()  # the recordings
+    (tmp_path / "ranui.db").touch()
+    assert paths.resolve_db("ranui", tmp_path) == str(tmp_path / "ranui.db")
+    (tmp_path / "ranui_v3.db").touch()
+    assert paths.resolve_db("ranui", tmp_path) == str(tmp_path / "ranui_v3.db")
+    assert paths.resolve_db("ranui.db", tmp_path) == str(tmp_path / "ranui.db")
+
+
 def test_site_named_like_the_suffix(tmp_path):
     (tmp_path / "ranui_v3").mkdir()
     assert paths.default_recordings_dir(tmp_path / "ranui_v3.db") == str(tmp_path / "ranui_v3")

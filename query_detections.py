@@ -17,6 +17,7 @@ import wave
 from collections import defaultdict
 from datetime import datetime, timedelta
 
+from birdnet_model import fold_name
 from paths import DATA_DIR, default_recordings_dir, resolve
 
 def _parse_date(date_str: str) -> str:
@@ -160,7 +161,7 @@ def open_db( db_name: str):
 
 
 def resolve_species(conn: sqlite3.Connection, pattern: str) -> str:
-    """Match pattern case-insensitively against DB species names.
+    """Match pattern against DB species names, ignoring case and macrons.
 
     Returns the resolved name, or the original pattern if nothing matches
     (so the caller can still print 'Unknown species').  Prompts the user
@@ -174,8 +175,8 @@ def resolve_species(conn: sqlite3.Connection, pattern: str) -> str:
         ).fetchall()
     ]
 
-    lower = pattern.lower()
-    matches = [n for n in all_names if lower in n.lower()]
+    folded = fold_name(pattern)
+    matches = [n for n in all_names if folded in fold_name(n)]
 
     if not matches:
         return pattern
@@ -184,7 +185,7 @@ def resolve_species(conn: sqlite3.Connection, pattern: str) -> str:
         return matches[0]
 
     # Prefer an exact case-insensitive match to avoid a prompt.
-    exact = [m for m in matches if m.lower() == lower]
+    exact = [m for m in matches if fold_name(m) == folded]
     if len(exact) == 1:
         return exact[0]
 

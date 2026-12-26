@@ -6,6 +6,8 @@ All tests run against the in-memory fixture DB defined in conftest.py.
 """
 import os
 import sys
+from io import BytesIO
+from unittest import mock
 
 import matplotlib
 matplotlib.use("Agg")  # must be set before pyplot is imported anywhere
@@ -13,6 +15,7 @@ matplotlib.use("Agg")  # must be set before pyplot is imported anywhere
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, PROJECT_ROOT)
 
+from PIL import Image  # noqa: E402
 import plot_detections  # noqa: E402
 
 
@@ -323,3 +326,23 @@ class TestLoadEventComparisonData:
             fixture_db_path, 0.99, "", 10)
         assert data == {}
         assert top_species == []
+
+
+# ===========================================================================
+# fetch_species_image
+# ===========================================================================
+
+def test_fetched_image_is_saved_and_reused(tmp_path, monkeypatch):
+    buf = BytesIO()
+    Image.new("RGB", (3, 2)).save(buf, "PNG")
+    response = mock.Mock(content=buf.getvalue())
+    response.json.return_value = {
+        "query": {"pages": {"1": {"thumbnail": {"source": "http://example/x.png"}}}}}
+    get = mock.Mock(return_value=response)
+    monkeypatch.setattr(plot_detections, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(plot_detections.requests, "get", get)
+
+    assert plot_detections.fetch_species_image("No Such Bird").size == (3, 2)
+    assert (tmp_path / "bird_photos" / "No_Such_Bird.png").exists()
+    assert plot_detections.fetch_species_image("No Such Bird").size == (3, 2)
+    assert get.call_count == 2  # the page and its image, once each

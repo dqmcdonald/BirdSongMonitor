@@ -43,3 +43,18 @@ def resolve(path_str: str, data_dir) -> str:
     if p.is_absolute() or p.exists():
         return str(p)
     return str(Path(data_dir) / p)
+
+
+def resolve_db(path_str: str, data_dir) -> str:
+    """Resolve a database path, also accepting a bare site name.
+
+    A name with no such file, like "ranui", means the site's V3.0 database
+    if there is one, otherwise its V2.4 database.
+    """
+    path = resolve(path_str, data_dir)
+    if not os.path.isfile(path):
+        for suffix in (DB_SUFFIX + ".db", ".db"):
+            db = resolve(path_str.rstrip("/") + suffix, data_dir)
+            if os.path.isfile(db):
+                return db
+    return path

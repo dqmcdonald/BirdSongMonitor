@@ -48,7 +48,7 @@ python query_detections.py <db_name.db> [options]
 | `db_name` | (required) | Path to the SQLite database |
 | `-c`, `--confidence` | `0.75` | Minimum confidence threshold |
 | `-e`, `--event` | (all) | Filter by event: `Sunrise`, `Sunset`, or `Day` |
-| `-s`, `--species` | (all) | Show detailed rows for a single species; accepts partial, case-insensitive names — prompts if ambiguous |
+| `-s`, `--species` | (all) | Show detailed rows for a single species; accepts partial names, ignoring case and macrons — prompts if ambiguous |
 | `-a`, `--all` | off | Dump every detection row |
 | `--from DATE` | (none) | Start date inclusive (`DD/MM/YYYY`) |
 | `--to DATE` | (none) | End date inclusive (`DD/MM/YYYY`) |
@@ -84,7 +84,7 @@ python plot_detections.py <db_name.db> [options]
 | `--plot TYPE` | `daily` | Chart type — see below |
 | `-c`, `--confidence` | `0.75` | Minimum confidence threshold |
 | `-e`, `--event` | `All` | Filter by event: `All`, `Sunrise`, `Sunset`, `Day` |
-| `-s`, `--species` | (all) | Limit to a single species; accepts partial, case-insensitive names — prompts if ambiguous |
+| `-s`, `--species` | (all) | Limit to a single species; accepts partial names, ignoring case and macrons — prompts if ambiguous |
 | `-n`, `--top-n` | `20` | Number of species for heatmap / topn / confidence / events plots |
 | `-o`, `--output` | `<db_stem>[_<plot>].png` | Output PNG path |
 | `--cmap` | `YlOrRd` | Matplotlib colormap for heatmap and co-occurrence plots, or qualitative palette for multi-species daily bars (e.g. `tab10`, `Set1`, `Dark2`) |
@@ -104,7 +104,7 @@ python plot_detections.py <db_name.db> [options]
 | `events` | Grouped bar chart comparing detections across recording events |
 | `cooccurrence` | Symmetric species × species heatmap of how often each pair was detected in the same recording file; diagonal shows per-species file count |
 
-For a single-species `daily` plot, a photo is inset from `bird_photos/<Species_Name>.png` or fetched from Wikipedia if no local file exists.
+For a single-species `daily` plot, a photo is inset from `bird_photos/<Species_Name>.png` or fetched from Wikipedia if no local file exists. Fetched photos are saved in `bird_photos/` in the data directory, so each is downloaded only once.
 
 ### `gui_plot_detections.py` — interactive plot GUI
 
@@ -116,7 +116,7 @@ python gui_plot_detections.py [db_name.db] [options]
 
 | Option | Default | Description |
 |--------|---------|-------------|
-| `db_name` | (none) | Database to open on launch; can also be selected via Browse |
+| `db_name` | (none) | Database to open on launch, or a site name such as `ranui` for its `_v3.db` database (or the V2.4 one if there is no other); can also be selected via Browse |
 | `-c`, `--confidence` | `0.75` | Initial confidence threshold |
 | `-e`, `--event` | `All` | Initial event filter |
 | `-s`, `--species` | (all) | Initial species filter (partial match supported) |
@@ -262,7 +262,7 @@ samsgully/    →  samsgully_v3.db
 
 Databases without the `_v3` suffix hold detections made with BirdNET V2.4 (via `birdnetlib`). They still work with all the query, plot and upload scripts, which find the same `<site>/` recordings for both. Don't combine or compare counts between the two: V3.0 detects far more birds in the same recordings, and its confidence scores are on a different scale. To get V3.0 results for older recordings, run `proc_recordings.py` on the directory again; the V2.4 database is left as it is.
 
-V3.0 renamed some species. The names already used in the V2.4 databases and `bird_photos/` are kept (see `COMMON_NAMES` in `birdnet_model.py`).
+V3.0 renamed some species. The names already used in the V2.4 databases and `bird_photos/` are kept (see `COMMON_NAMES` in `birdnet_model.py`). New Zealand Pigeon is stored as Kererū; searches ignore macrons, so `kereru` finds it.
 
 Local bird photos (PNG, named `<Common_Name_With_Underscores>.png`) live in `bird_photos/` and are used by `plot_detections.py` when plotting a single species.
 

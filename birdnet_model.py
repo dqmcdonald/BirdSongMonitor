@@ -11,6 +11,7 @@ D. Q. McDonald — December 2026
 import calendar
 import csv
 import math
+import unicodedata
 from datetime import datetime
 
 # Recording location: Christchurch, New Zealand
@@ -25,6 +26,7 @@ LOCATION_THRESHOLD = 0.03
 
 # V3.0 renamed some birds. Keep the names used by the V2.4 databases and the
 # files in bird_photos/, so species filters and photos work with both.
+# Kererū is a local preference; the V2.4 databases have none.
 COMMON_NAMES = {
     "Anser anser": "Graylag Goose",
     "Anthus novaeseelandiae": "Australasian Pipit",
@@ -32,6 +34,7 @@ COMMON_NAMES = {
     "Columba livia": "Rock Pigeon",
     "Fringilla coelebs": "Common Chaffinch",
     "Gerygone igata": "Gray Gerygone",
+    "Hemiphaga novaeseelandiae": "Kererū",
     "Phasianus colchicus": "Ring-necked Pheasant",
     "Sturnus vulgaris": "European Starling",
     "Turdus merula": "Eurasian Blackbird",
@@ -42,6 +45,12 @@ def week_48(dt: datetime) -> int:
     """Return the week of the year on BirdNET's scale of 48 weeks per year."""
     days_in_year = 366 if calendar.isleap(dt.year) else 365
     return math.ceil(dt.timetuple().tm_yday / days_in_year * 48)
+
+
+def fold_name(name: str) -> str:
+    """Return a name for searching: lower case, without macrons or accents."""
+    return "".join(c for c in unicodedata.normalize("NFD", name.lower())
+                   if not unicodedata.combining(c))
 
 
 def split_label(label: str) -> (str, str):

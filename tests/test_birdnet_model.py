@@ -34,6 +34,12 @@ def test_split_label_keeps_existing_names():
     assert birdnet_model.split_label(SILVEREYE) == ("Zosterops lateralis", "Silvereye")
 
 
+def test_kereru_name_and_search():
+    label = "Hemiphaga novaeseelandiae_New Zealand Pigeon"
+    assert birdnet_model.split_label(label)[1] == "Kererū"
+    assert birdnet_model.fold_name("Kererū") == birdnet_model.fold_name("KERERU") == "kereru"
+
+
 @pytest.fixture(name="acoustic")
 def _acoustic(tmp_path):
     (tmp_path / "onnx").mkdir()

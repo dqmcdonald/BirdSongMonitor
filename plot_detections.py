@@ -27,6 +27,7 @@ import matplotlib.pyplot as plt
 import matplotlib.dates as mdates
 import matplotlib.cm as cm
 
+from birdnet_model import fold_name
 from paths import DATA_DIR, resolve
 
 
@@ -37,7 +38,8 @@ from paths import DATA_DIR, resolve
 def fetch_species_image(species: str):
     # Return a PIL Image for the species, or None if none can be found.
     # Checks DATA_DIR/bird_photos/<species>.png (falling back to the legacy
-    # location next to this script), then falls back to Wikipedia.
+    # location next to this script), then falls back to Wikipedia. Downloads are
+    # saved in DATA_DIR/bird_photos, as Wikipedia limits the rate of requests.
     photo_name = species.replace(" ", "_") + ".png"
     candidates = [
         DATA_DIR / "bird_photos" / photo_name,
@@ -69,10 +71,17 @@ def fetch_species_image(species: str):
             return None
         img_data = requests.get(img_url, headers=headers, timeout=10)
         img_data.raise_for_status()
-        return Image.open(BytesIO(img_data.content)).convert("RGB")
+        img = Image.open(BytesIO(img_data.content)).convert("RGB")
     except Exception as e:
         print(f"Warning: could not fetch image for '{species}': {e}", file=sys.stderr)
         return None
+
+    try:
+        candidates[0].parent.mkdir(parents=True, exist_ok=True)
+        img.save(candidates[0])
+    except OSError as e:
+        print(f"Warning: could not save image for '{species}': {e}", file=sys.stderr)
+    return img
 
 
 def _event_filter(event: str):
@@ -155,7 +164,7 @@ def _add_subtitle(ax, subtitle: str) -> None:
 
 
 def resolve_species(db_name: str, pattern: str) -> str:
-    """Match pattern case-insensitively against DB species names.
+    """Match pattern against DB species names, ignoring case and macrons.
 
     Returns the resolved name, or the original pattern if nothing matches.
     Prompts the user when more than one species matches.
@@ -169,8 +178,8 @@ def resolve_species(db_name: str, pattern: str) -> str:
     ]
     conn.close()
 
-    lower = pattern.lower()
-    matches = [n for n in all_names if lower in n.lower()]
+    folded = fold_name(pattern)
+    matches = [n for n in all_names if folded in fold_name(n)]
 
     if not matches:
         return pattern
@@ -178,7 +187,7 @@ def resolve_species(db_name: str, pattern: str) -> str:
     if len(matches) == 1:
         return matches[0]
 
-    exact = [m for m in matches if m.lower() == lower]
+    exact = [m for m in matches if fold_name(m) == folded]
     if len(exact) == 1:
         return exact[0]
 
